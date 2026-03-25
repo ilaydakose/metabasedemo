@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MKK - Dashboard Görünüm</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="header">
+    <div class="header-left">
+      <div class="header-logo">MKK</div>
+      <div class="header-subtitle">Merkezi Kayıt Kuruluşu — Dashboard Görünüm</div>
+    </div>
+    <div class="header-right">
+      Demo Ortamı
+    </div>
+  </header>
+
+  <!-- Tab Navigation -->
+  <nav class="tab-nav">
+    <button class="tab-btn active" data-tab="1">Piyasa Genel Görünüm</button>
+    <button class="tab-btn" data-tab="2">Yatırımcı Analizi</button>
+    <button class="tab-btn" data-tab="3">Kurumsal Eylemler</button>
+    <button class="tab-btn" data-tab="4">Takas ve Saklama</button>
+  </nav>
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <!-- Dashboard 1 -->
+    <div class="dashboard-card active" id="dashboard-1">
+      <div class="dashboard-card-header">
+        <h2>Piyasa Genel Görünüm</h2>
+        <span class="badge">Canlı Veri</span>
+      </div>
+      <div class="dashboard-iframe-container">
+        <div class="loading" id="loading-1">
+          <div class="loading-spinner"></div>
+          <span>Dashboard yükleniyor...</span>
+        </div>
+        <iframe id="iframe-1" style="display:none;" title="Piyasa Genel Görünüm"></iframe>
+      </div>
+    </div>
+
+    <!-- Dashboard 2 -->
+    <div class="dashboard-card" id="dashboard-2">
+      <div class="dashboard-card-header">
+        <h2>Yatırımcı Analizi</h2>
+        <span class="badge">Canlı Veri</span>
+      </div>
+      <div class="dashboard-iframe-container">
+        <div class="loading" id="loading-2">
+          <div class="loading-spinner"></div>
+          <span>Dashboard yükleniyor...</span>
+        </div>
+        <iframe id="iframe-2" style="display:none;" title="Yatırımcı Analizi"></iframe>
+      </div>
+    </div>
+
+    <!-- Dashboard 3 -->
+    <div class="dashboard-card" id="dashboard-3">
+      <div class="dashboard-card-header">
+        <h2>Kurumsal Eylemler</h2>
+        <span class="badge">Canlı Veri</span>
+      </div>
+      <div class="dashboard-iframe-container">
+        <div class="loading" id="loading-3">
+          <div class="loading-spinner"></div>
+          <span>Dashboard yükleniyor...</span>
+        </div>
+        <iframe id="iframe-3" style="display:none;" title="Kurumsal Eylemler"></iframe>
+      </div>
+    </div>
+
+    <!-- Dashboard 4 -->
+    <div class="dashboard-card" id="dashboard-4">
+      <div class="dashboard-card-header">
+        <h2>Takas ve Saklama</h2>
+        <span class="badge">Canlı Veri</span>
+      </div>
+      <div class="dashboard-iframe-container">
+        <div class="loading" id="loading-4">
+          <div class="loading-spinner"></div>
+          <span>Dashboard yükleniyor...</span>
+        </div>
+        <iframe id="iframe-4" style="display:none;" title="Takas ve Saklama"></iframe>
+      </div>
+    </div>
+  </main>
+
+  <!-- Status Bar -->
+  <footer class="status-bar">
+    <div>
+      <span class="status-dot" id="status-dot"></span>
+      <span id="status-text">Bağlantı kontrol ediliyor...</span>
+    </div>
+    <div id="timestamp"></div>
+  </footer>
+
+  <script>
+    // Dashboard ID'leri (create-dashboards.sh ile oluşturulanlar)
+    // Bu değerleri kurulumdan sonra güncelleyin
+    const DASHBOARD_IDS = {
+      1: 2,
+      2: 3,
+      3: 4,
+      4: 5
+    };
+
+    let loaded = {};
+
+    // Tab geçişi
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.tab;
+
+        // Aktif tab'ı güncelle
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        // Aktif dashboard'u göster
+        document.querySelectorAll('.dashboard-card').forEach(c => c.classList.remove('active'));
+        document.getElementById(`dashboard-${tab}`).classList.add('active');
+
+        // Lazy load: henüz yüklenmemişse yükle
+        if (!loaded[tab]) {
+          loadDashboard(tab);
+        }
+      });
+    });
+
+    // Dashboard yükle
+    async function loadDashboard(tab) {
+      const dashId = DASHBOARD_IDS[tab];
+      const iframe = document.getElementById(`iframe-${tab}`);
+      const loading = document.getElementById(`loading-${tab}`);
+
+      try {
+        const res = await fetch(`/api/embed-url/dashboard/${dashId}`);
+        const data = await res.json();
+
+        if (data.error) {
+          loading.innerHTML = `<div class="error-message">${data.error}</div>`;
+          return;
+        }
+
+        iframe.src = data.embedUrl;
+        iframe.onload = () => {
+          loading.style.display = 'none';
+          iframe.style.display = 'block';
+        };
+        loaded[tab] = true;
+      } catch (err) {
+        loading.innerHTML = `<div class="error-message">Dashboard yüklenemedi: ${err.message}</div>`;
+      }
+    }
+
+    // Bağlantı durumu kontrolü
+    async function checkConnection() {
+      const dot = document.getElementById('status-dot');
+      const text = document.getElementById('status-text');
+
+      try {
+        const res = await fetch('/api/config');
+        const data = await res.json();
+
+        if (data.hasSecretKey) {
+          dot.className = 'status-dot connected';
+          text.textContent = `Metabase bağlantısı aktif (${data.metabaseUrl})`;
+        } else {
+          dot.className = 'status-dot disconnected';
+          text.textContent = 'Embedding secret key ayarlanmamış. enable-embedding.sh çalıştırın.';
+        }
+      } catch {
+        dot.className = 'status-dot disconnected';
+        text.textContent = 'Sunucu bağlantısı kurulamadı';
+      }
+    }
+
+    // Tarih göster
+    function updateTimestamp() {
+      const now = new Date();
+      document.getElementById('timestamp').textContent =
+        now.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' }) +
+        ' ' +
+        now.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    // Başlat
+    checkConnection();
+    updateTimestamp();
+    setInterval(updateTimestamp, 60000);
+
+    // İlk dashboard'u yükle
+    loadDashboard(1);
+  </script>
+
+</body>
+</html>
